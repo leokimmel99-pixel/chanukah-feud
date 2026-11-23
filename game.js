@@ -215,7 +215,7 @@ if (IOS) Object.assign(TROUBLE, {
 });
 // A Bluetooth speaker plays the host's voice late; the mic waits this long after a line so it doesn't hear it.
 const ECHO = 700;
-let rec = null, recOn = false, want = false, netFails = 0, waiting = null;
+let rec = null, recOn = false, want = false, armed = false, netFails = 0, waiting = null;
 // On an iPhone a session started with no host line since the last one comes back deaf (a WebKit bug),
 // so there every session gets a new recognizer, and the host says a short line first when nothing was said.
 let lineSince = true, nudgedAt = 0;
@@ -271,13 +271,13 @@ function micOn(team) {
   if (team != null) stage.style.setProperty('--team', TEAM_COLOR[team]);
   if (IOS && !lineSince && rec && micBad !== 'blocked') { nudge(); return; }
   want = true;
-  micEl.classList.remove('heard');
+  micEl.classList.remove('heard', 'wait');
   if (rec && micBad !== 'blocked') setTimeout(startRec, Math.max(0, quietAt + ECHO / FAST - performance.now()));
   else micEl.classList.add('on');
 }
 function micOff() {
   want = false;
-  micEl.classList.remove('on', 'heard');
+  micEl.classList.remove('on', 'heard', 'wait');
   if (recOn) try { rec.abort(); } catch (e) {}
 }
 // iPhone: the host's short line before a session that would otherwise start with nothing said.
@@ -301,11 +301,13 @@ function listen(team, ms, keys = [], mic = true) {
     const t = ms ? setTimeout(() => w.done({ type: 'timeout' }), ms / FAST) : 0;
     const end = () => { clearTimeout(t); if (waiting === w) waiting = null; micOff(); };
     const w = waiting = {
-      keys, team, until: ms ? performance.now() + ms / FAST : 0,
+      keys, team, mic, until: ms ? performance.now() + ms / FAST : 0,
       done: v => { if (waiting !== w) return; end(); resolve(v); },
       fail: e => { if (waiting !== w) return; end(); reject(e); },
     };
-    if (mic) micOn(team);
+    // On a laptop nothing listens until Space (armed); on an iPhone the mic opens by itself.
+    if (mic && (IOS || armed)) micOn(team);
+    else if (mic) micEl.classList.add('wait');
   });
 }
 
@@ -314,7 +316,13 @@ addEventListener('keydown', e => {
   if (gate.classList.contains('on') || e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === ' ') {
+    // Space opens the mic for one answer; pressed again while it is open, it closes it.
     e.preventDefault();
+    if (IOS || !waiting || !waiting.mic) return;
+    if (waiting.keys.includes(' ')) { armed = true; waiting.done({ type: 'key', key: ' ' }); }
+    else if (armed) { armed = false; waiting.done({ type: 'pause' }); }
+    else { armed = true; micOn(waiting.team); }
+  } else if (k === 'enter') {
     skipAll = true;
     if (skipLine) skipLine();
   } else if (k === 'f') {
@@ -551,13 +559,14 @@ async function hear(team, keys) {
   for (let quiet = 0; ;) {
     if (micBad && micBad !== micTold) { micTold = micBad; await say(TROUBLE[micBad]); }
     const r = await listen(team, quiet < 2 ? 18000 : 0, keys);
-    if (r.type === 'trouble') continue;
+    if (r.type === 'trouble' || r.type === 'pause') continue;
     if (r.type === 'timeout') { quiet++; continue; }
     if ((r.type === 'key' && r.key === 'r') || (r.type === 'speech' && REPEAT.test(r.alts[0]))) {
       if (lastQ) await say(lastQ);
       continue;
     }
     if (r.type === 'speech' && !r.alts.some(clean)) continue;
+    armed = false;
     return r;
   }
 }
@@ -693,7 +702,7 @@ async function control(team) {
   return res.i >= 0 ? thief : team;
 }
 
-// Mic stays off so the team can talk it over; Space ends it early.
+// Mic stays off so the team can talk it over; Enter ends it early.
 async function huddle(sec) {
   skipAll = false;
   timerEl.classList.add('on');
@@ -810,12 +819,17 @@ async function speedRun(qs, secs, prev, col, team) {
     lastQ = q.q;
     await say(q.q, { rate: 1.1, after: 120 });
     for (;;) {
+      // On a laptop the clock waits for Space (R still repeats the question); one press keeps the mic open for the whole clock.
+      while (!IOS && !armed) {
+        const w = await listen(team, 0, [' ']);
+        if (w.type === 'key' && w.key === 'r') await say(q.q, { rate: 1.1, after: 120 });
+      }
       const t0 = performance.now(), stop = clock(left);
       const r = await listen(team, left, [...ANSWER_KEYS, 'o']);
       stop();
       left -= (performance.now() - t0) * FAST;
       if (r.type === 'timeout' || left <= 0) { left = 0; break; }
-      if (r.type === 'trouble') continue;
+      if (r.type === 'trouble' || r.type === 'pause') continue;
       if (r.type === 'key' && r.key === 'r') { await say(q.q, { rate: 1.1, after: 120 }); continue; }
       let a;
       if (r.type === 'key') {
@@ -843,6 +857,7 @@ async function speedRun(qs, secs, prev, col, team) {
     }
   }
   timerEl.classList.remove('on', 'low');
+  armed = false;
   if (left <= 0) sfx('buzz');
   return got;
 }
@@ -963,6 +978,7 @@ async function skippable(fn) {
   try { await fn(); } catch (e) {
     if (e !== ABORT) throw e;
     abortFlag = false;
+    armed = false;
     tidy();
   }
 }

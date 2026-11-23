@@ -126,6 +126,10 @@ body{
 #stage.check #mic i{opacity:1}
 #mic.on{background:var(--team);opacity:1;transform:scale(1);animation:ring 1.3s var(--io) infinite}
 #mic.heard{animation:none;transform:scale(1.18)}
+#mic::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:150px;margin:-75px 0 0 -4.5px;background:var(--ink);box-shadow:0 0 0 4px var(--paper);transform:rotate(-45deg) scaleY(0);transition:transform .35s var(--spring)}
+#mic.wait{opacity:1;transform:scale(.92)}
+#mic.wait::after{transform:rotate(-45deg) scaleY(1)}
+#stage.check #mic.wait i{opacity:0}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(26,16,51,.55)}100%{box-shadow:0 0 0 26px rgba(26,16,51,0)}}
 
 /* host */
@@ -248,7 +252,8 @@ body{
     <div><b>X</b>wrong answer</div>
     <div><b>O</b>pass, right after the face-off</div>
     <div><b>P</b>start the speed round, or play again at the end</div>
-    <div><b>Space</b>skip what the host is saying</div>
+    <div><b>Space</b>mic on for one answer, or off again</div>
+    <div><b>Enter</b>skip what the host is saying</div>
     <div><b>R</b>repeat the question</div>
     <div><b>N</b>skip the mic check, or to the next round</div>
     <div><b>F</b>full screen</div>
