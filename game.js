@@ -947,7 +947,8 @@ async function micCheck() {
   stage.classList.add('check');
   titleEl.classList.add('on');
   const stop = meter();
-  try { await hear(null, []); } finally { stop(); stage.classList.remove('check'); }
+  // On a laptop Space starts the game; on an iPhone the first words do.
+  try { await hear(null, [' ']); } finally { stop(); stage.classList.remove('check'); }
 }
 function meter() {
   let stream = null, raf = 0, off = false, lvl = 0;
