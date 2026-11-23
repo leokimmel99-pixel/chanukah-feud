@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chanukah Feud</title>
+<style>
+@font-face{font-family:"Shoulders";src:url(fonts/big-shoulders.woff2) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:"Atkinson";src:url(fonts/atkinson-bold.woff2) format("woff2");font-weight:700;font-display:block}
+:root{
+  --ink:#1A1033; --sun:#FFC917; --punch:#1F5EFF; --paper:#FFFDF5;
+  --ink-2:#2B2150; --sun-2:#FFB400;
+  --out:cubic-bezier(.2,.9,.25,1); --spring:cubic-bezier(.3,1.45,.45,1); --io:cubic-bezier(.45,0,.55,1);
+  --team:var(--punch);
+  --display:"Shoulders","Arial Narrow",Impact,sans-serif;
+  --body:"Atkinson","Segoe UI",system-ui,sans-serif;
+}
+html,body{margin:0;height:100%;overflow:hidden}
+body{
+  background:
+    radial-gradient(ellipse at 50% 46%,rgba(255,253,245,.7) 0,rgba(255,253,245,0) 46%),
+    radial-gradient(rgba(26,16,51,.13) 21%,transparent 23%) 0 0/20px 20px,
+    repeating-conic-gradient(from 0deg at 50% 46%,var(--sun) 0 7.5deg,var(--sun-2) 7.5deg 15deg);
+  font-family:var(--body);color:var(--ink);
+  -webkit-font-smoothing:antialiased;user-select:none;
+}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+
+/* scores */
+.team{position:absolute;top:34px;width:360px;height:140px;border:6px solid var(--ink);box-shadow:12px 14px 0 rgba(26,16,51,.35);
+  display:flex;align-items:center;justify-content:center;transition:transform .45s var(--spring),box-shadow .45s var(--out)}
+.team.blue{left:190px;background:var(--punch)}
+.team.white{left:1286px;background:var(--paper)}
+.team.white{background:repeating-linear-gradient(135deg,var(--paper) 0 18px,#EEEBE2 18px 36px)}
+.team.blue{background:repeating-linear-gradient(135deg,var(--punch) 0 18px,#164BE6 18px 36px)}
+.team .score{font:900 112px/1 var(--display);letter-spacing:.01em;color:var(--paper);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+.team.white .score{color:var(--ink);-webkit-text-stroke:0}
+.team .tag{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);padding:5px 22px 7px;background:var(--ink);color:var(--paper);font:900 34px/1 var(--display);letter-spacing:.12em;text-transform:uppercase}
+.team.active{transform:translateY(-6px) scale(1.05);box-shadow:0 0 0 7px var(--paper),0 0 0 13px var(--ink),14px 18px 0 rgba(26,16,51,.35)}
+.team.active::after{content:"";position:absolute;left:50%;bottom:-40px;width:34px;height:22px;margin-left:-17px;background:var(--ink);clip-path:polygon(0 0,100% 0,50% 100%)}
+.team.bump{animation:bump .6s var(--spring)}
+@keyframes bump{30%{transform:translateY(-14px) scale(1.12)}}
+
+/* bank, multiplier, strikes, timer */
+#bank{position:absolute;left:820px;top:26px;width:280px;height:122px;background:repeating-linear-gradient(135deg,var(--sun) 0 18px,var(--sun-2) 18px 36px);border:6px solid var(--ink);box-shadow:12px 14px 0 rgba(26,16,51,.35);
+  display:flex;align-items:center;justify-content:center;font:900 108px/1 var(--display);transition:transform .4s var(--spring)}
+#bank.bump{animation:bump .5s var(--spring)}
+#mult{position:absolute;left:1066px;top:10px;padding:2px 14px 6px;background:var(--ink);color:var(--sun);font:900 54px/1 var(--display);transform:rotate(7deg) scale(0);transition:transform .5s var(--spring)}
+#mult.on{transform:rotate(7deg) scale(1)}
+#title{position:absolute;left:190px;top:206px;width:1290px;text-align:center;font:900 170px/1 var(--display);letter-spacing:.02em;color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:12px 14px 0 var(--punch);
+  opacity:0;transform:scale(.4);transition:transform .55s var(--spring),opacity .25s var(--out);pointer-events:none}
+#title.on{opacity:1;transform:scale(1)}
+#title.bump{animation:bump .6s var(--spring)}
+#strikes{position:absolute;left:820px;top:156px;width:292px;display:flex;justify-content:center;gap:14px}
+#strikes span{width:40px;height:34px;border:5px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;
+  font:900 40px/1 var(--display);color:var(--paper);transition:background .3s var(--out),transform .4s var(--spring)}
+#strikes span.on{background:var(--punch);transform:scale(1.15) rotate(-4deg)}
+#strikes span.on::before{content:"X";color:var(--paper);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+#timer{position:absolute;left:590px;top:26px;width:200px;height:122px;background:var(--sun);border:6px solid var(--ink);box-shadow:12px 14px 0 rgba(26,16,51,.35);
+  display:flex;align-items:center;justify-content:center;font:900 100px/1 var(--display);transform:scale(0);transition:transform .45s var(--spring),background .3s var(--out)}
+#timer.on{transform:scale(1)}
+#timer.low{background:var(--punch);color:var(--paper);animation:shake .5s var(--io) infinite}
+@keyframes shake{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+
+/* board */
+#board,#bonusBoard{position:absolute;left:190px;top:204px;width:1290px;height:558px;box-sizing:border-box;padding:18px;background:var(--ink);
+  box-shadow:16px 18px 0 rgba(26,16,51,.35)}
+#board{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);grid-auto-flow:column;gap:14px 20px}
+.tile{position:relative;perspective:1400px;animation:tileIn .55s var(--spring) both;animation-delay:calc(var(--i)*85ms)}
+@keyframes tileIn{from{opacity:0;transform:translateY(-26px) scale(.92)}}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .85s var(--spring)}
+.tile.open .inner{transform:rotateX(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.front{background:repeating-linear-gradient(135deg,var(--punch) 0 16px,#164BE6 16px 32px)}
+.front b{width:96px;height:88px;background:var(--paper);border:5px solid var(--ink);display:flex;align-items:center;justify-content:center;font:900 76px/1 var(--display)}
+.tile.empty .front{background:repeating-linear-gradient(135deg,var(--ink-2) 0 16px,#251B47 16px 32px)}
+.back{transform:rotateX(180deg);background:var(--paper);justify-content:space-between}
+.back .ans{flex:1;padding:0 24px 0 30px;font:800 62px/.95 var(--display);text-transform:uppercase;letter-spacing:.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back .pts{width:132px;height:100%;background:var(--sun);border-left:6px solid var(--ink);display:flex;align-items:center;justify-content:center;font:900 78px/1 var(--display)}
+.tile.open .back{animation:glow 1s var(--out)}
+@keyframes glow{0%{filter:brightness(1.5)}100%{filter:none}}
+.tile.missed .back .ans{opacity:.55}
+
+/* bonus board */
+#bonusBoard{display:none;grid-template-columns:1fr 120px 1fr 120px;grid-template-rows:repeat(5,1fr);gap:14px 12px}
+#bonusBoard.on{display:grid}
+#bonusBoard .cell{background:var(--paper);display:flex;align-items:center;padding:0 22px;font:800 56px/.95 var(--display);text-transform:uppercase;white-space:nowrap;overflow:hidden;
+  transition:background .3s var(--out)}
+#bonusBoard .p{background:var(--sun);justify-content:center;padding:0;font-weight:900;font-size:64px}
+#bonusBoard .cell.cover{background:repeating-linear-gradient(135deg,var(--ink-2) 0 16px,#251B47 16px 32px);color:transparent}
+#bonusBoard .cell.pop{animation:cellPop .5s var(--spring)}
+@keyframes cellPop{40%{transform:scale(1.08)}}
+#bonusBoard .gap{grid-column:3}
+
+/* big X */
+#bigx{position:absolute;left:190px;top:204px;width:1290px;height:558px;display:flex;align-items:center;justify-content:center;gap:30px;pointer-events:none}
+#bigx svg{width:300px;height:300px;animation:xIn .42s var(--spring) both;filter:drop-shadow(14px 16px 0 rgba(26,16,51,.4))}
+#bigx svg:nth-child(2){animation-delay:.08s}
+#bigx svg:nth-child(3){animation-delay:.16s}
+#bigx.fade svg{opacity:0;transform:scale(.85);transition:opacity .35s var(--out),transform .35s var(--out)}
+@keyframes xIn{from{opacity:0;transform:scale(2.4) rotate(-16deg)}to{opacity:1;transform:scale(1) rotate(-4deg)}}
+
+/* speech bubble */
+#bubble{position:absolute;left:190px;top:792px;width:1380px;min-height:150px;max-height:250px;box-sizing:border-box;padding:28px 40px 30px;background:var(--paper);
+  border:6px solid var(--ink);box-shadow:14px 16px 0 rgba(26,16,51,.35);font:700 48px/1.16 var(--body);
+  transform-origin:96% 0;transform:scale(.7);opacity:0;transition:transform .4s var(--spring),opacity .1s var(--out)}
+#bubble.show{transform:none;opacity:1;transition:transform .4s var(--spring) .12s,opacity .2s var(--out) .12s}
+#bubble::before,#bubble::after{content:"";position:absolute;clip-path:polygon(0 0,100% 30%,0 100%)}
+#bubble::before{right:-62px;top:22px;width:62px;height:66px;background:var(--ink)}
+#bubble::after{right:-46px;top:32px;width:46px;height:44px;background:var(--paper)}
+#bubble .w{opacity:0;transition:opacity .18s var(--out)}
+#bubble .w.on{opacity:1}
+#topic{position:absolute;left:190px;top:800px;width:1290px;box-sizing:border-box;padding:20px 34px 22px;background:var(--paper);border:6px solid var(--ink);
+  box-shadow:14px 16px 0 rgba(26,16,51,.35);font:700 38px/1.18 var(--body);opacity:0;transform:translateY(16px);transition:opacity .25s var(--out),transform .45s var(--spring)}
+#topic.on{opacity:1;transform:none;transition:opacity .25s var(--out) .12s,transform .45s var(--spring) .12s}
+#bubble.show + #topic{opacity:0;transform:translateY(16px);transition:opacity .1s var(--out),transform .45s var(--spring)}
+
+/* mic */
+#mic{position:absolute;left:40px;top:830px;width:120px;height:120px;box-sizing:border-box;border:6px solid var(--ink);background:var(--paper);
+  display:flex;align-items:center;justify-content:center;transform:scale(.85);opacity:.45;transition:transform .4s var(--spring),opacity .3s var(--out),background .3s var(--out)}
+#mic svg{width:64px;height:64px}
+#mic i{position:absolute;left:-6px;right:-6px;top:calc(100% + 12px);height:14px;border:5px solid var(--ink);background:var(--paper);opacity:0;transition:opacity .3s var(--out)}
+#mic i::after{content:"";position:absolute;inset:0;background:var(--punch);transform-origin:0 50%;transform:scaleX(var(--lvl,0))}
+#stage.check #mic{opacity:1;transform:translate(735px,-368px) scale(2)}
+#stage.check #mic.heard{transform:translate(735px,-368px) scale(2.2)}
+#stage.check #mic i{opacity:1}
+#mic.on{background:var(--team);opacity:1;transform:scale(1);animation:ring 1.3s var(--io) infinite}
+#mic.heard{animation:none;transform:scale(1.18)}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(26,16,51,.55)}100%{box-shadow:0 0 0 26px rgba(26,16,51,0)}}
+
+/* host */
+#hostWrap{position:absolute;left:0;top:516px;width:320px;height:560px;transform:translateX(1560px);pointer-events:none}
+#host{width:320px;height:560px;overflow:visible;transition:transform .25s var(--out)}
+#host .bob{animation:breathe 2.6s var(--io) infinite alternate;transform-box:view-box;transform-origin:160px 540px}
+@keyframes breathe{to{transform:scaleY(1.015)}}
+#legA{transform-box:view-box;transform-origin:140px 372px}
+#legB{transform-box:view-box;transform-origin:180px 372px}
+#armCard{transform-box:view-box;transform-origin:110px 262px;transition:transform .45s var(--spring)}
+#armBack{transform-box:view-box;transform-origin:206px 262px;transition:transform .45s var(--spring)}
+#hostWrap.read #armCard{transform:rotate(40deg)}
+#hostWrap.point #armCard{transform:rotate(75deg)}
+#hostWrap.cheer #armCard{transform:rotate(130deg)}
+#hostWrap.cheer #armBack{transform:rotate(-130deg)}
+#hostWrap.cheer .bob{animation:jump .5s var(--spring) 2}
+@keyframes jump{40%{transform:translateY(-34px)}}
+#hostWrap.wince .bob{animation:squash .5s var(--spring)}
+@keyframes squash{40%{transform:scale(1.06,.92)}}
+#hostWrap.wince #eyes,#hostWrap.blink #eyes{transform:scaleY(.12)}
+#eyes{transform-box:fill-box;transform-origin:50% 50%;transition:transform .07s var(--out)}
+#brows{transform-box:fill-box;transform-origin:50% 100%;transition:transform .3s var(--spring)}
+#hostWrap.cheer #brows,#hostWrap.talk.up #brows{transform:translateY(-8px)}
+#mOpen{opacity:0;transform-box:fill-box;transform-origin:50% 0}
+#hostWrap.talk #mClosed{opacity:0}
+#hostWrap.talk #mOpen{opacity:1;animation:flap .15s var(--io) infinite alternate}
+@keyframes flap{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+
+/* confetti, gate, help */
+#fx{position:absolute;inset:0;pointer-events:none}
+#gate{position:absolute;inset:0;display:none;cursor:pointer}
+#gate.on{display:block}
+#help{position:absolute;left:190px;top:204px;width:700px;padding:26px 34px;background:var(--paper);border:6px solid var(--ink);box-shadow:14px 16px 0 rgba(26,16,51,.35);
+  font:700 30px/1.5 var(--body);display:none}
+#help.show{display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:baseline}
+#help div{display:contents}
+#help b{display:inline-block;min-width:110px;font-family:var(--display);font-size:36px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="team blue" id="t0"><b class="tag">Blue</b><span class="score">0</span></div>
+  <div class="team white" id="t1"><b class="tag">White</b><span class="score">0</span></div>
+  <div id="timer">20</div>
+  <div id="bank">0</div>
+  <div id="mult">x2</div>
+  <div id="strikes"><span></span><span></span><span></span></div>
+
+  <div id="board"></div>
+  <div id="bonusBoard"></div>
+  <div id="bigx"></div>
+  <div id="title">Chanukah Feud</div>
+
+  <div id="mic"><svg viewBox="0 0 64 64"><rect x="22" y="4" width="20" height="34" fill="var(--paper)" stroke="var(--ink)" stroke-width="5"/><path d="M14 28 v4 q0 16 18 16 q18 0 18 -16 v-4 M32 48 v10 M20 60 h24" fill="none" stroke="var(--ink)" stroke-width="5"/></svg><i></i></div>
+  <div id="bubble"><span id="bubbleText"></span></div>
+  <div id="topic"></div>
+
+  <div id="hostWrap">
+    <svg id="host" viewBox="0 0 320 560" aria-hidden="true">
+      <defs>
+        <pattern id="stripes" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#FFC917"/><rect width="8" height="24" fill="#1A1033"/></pattern>
+      </defs>
+      <ellipse cx="160" cy="548" rx="98" ry="11" fill="rgba(26,16,51,.3)"/>
+      <g class="bob">
+        <g id="armBack">
+          <path d="M206 262 Q238 302 228 350" fill="none" stroke="#1A1033" stroke-width="20" stroke-linecap="round"/>
+          <circle cx="228" cy="356" r="18" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+        </g>
+        <g id="legB">
+          <path d="M168 370 L194 370 L196 512 L172 512 Z" fill="#1A1033"/>
+          <path d="M146 504 h48 q18 0 18 14 v10 h-84 q0 -24 18 -24 z" fill="#1F5EFF" stroke="#1A1033" stroke-width="6" stroke-linejoin="round"/>
+        </g>
+        <g id="legA">
+          <path d="M126 370 L152 370 L150 512 L126 512 Z" fill="#1A1033"/>
+          <path d="M106 504 h46 q18 0 18 14 v10 h-84 q0 -24 20 -24 z" fill="#1F5EFF" stroke="#1A1033" stroke-width="6" stroke-linejoin="round"/>
+        </g>
+        <rect x="145" y="212" width="30" height="30" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+        <path d="M102 250 Q160 226 218 250 L232 392 Q160 406 88 392 Z" fill="url(#stripes)" stroke="#1A1033" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M134 240 L160 306 L186 240 Z" fill="#FFFDF5" stroke="#1A1033" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M160 250 L130 234 L130 266 Z M160 250 L190 234 L190 266 Z" fill="#1F5EFF" stroke="#1A1033" stroke-width="5" stroke-linejoin="round"/>
+        <rect x="151" y="241" width="18" height="18" fill="#1F5EFF" stroke="#1A1033" stroke-width="5"/>
+        <g id="head">
+          <circle cx="90" cy="162" r="17" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+          <circle cx="230" cy="162" r="17" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+          <ellipse cx="160" cy="152" rx="72" ry="76" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+          <g fill="#1F5EFF" stroke="#1A1033" stroke-width="6">
+            <circle cx="214" cy="104" r="26"/><circle cx="100" cy="112" r="24"/>
+            <circle cx="186" cy="74" r="32"/><circle cx="122" cy="82" r="31"/><circle cx="154" cy="62" r="35"/>
+          </g>
+          <path d="M132 58 q14 -12 30 -4 M178 60 q12 2 18 14" fill="none" stroke="#FFFDF5" stroke-width="6" stroke-linecap="round"/>
+          <g id="brows"><path d="M110 116 q20 -14 42 -2 M168 114 q22 -12 42 2" fill="none" stroke="#1A1033" stroke-width="8" stroke-linecap="round"/></g>
+          <g id="eyes" fill="#1A1033"><circle cx="126" cy="152" r="8"/><circle cx="180" cy="152" r="8"/></g>
+          <g fill="none" stroke="#1A1033" stroke-width="6"><circle cx="131" cy="151" r="25"/><circle cx="186" cy="151" r="25"/><path d="M156 148 h5"/></g>
+          <path d="M150 168 q-14 12 4 16" fill="none" stroke="#1A1033" stroke-width="5" stroke-linecap="round"/>
+          <g id="mouth">
+            <path id="mClosed" d="M122 196 Q158 226 194 196" fill="none" stroke="#1A1033" stroke-width="7" stroke-linecap="round"/>
+            <g id="mOpen"><path d="M122 192 Q158 196 194 192 Q190 240 158 240 Q126 240 122 192 Z" fill="#1A1033"/><ellipse cx="158" cy="228" rx="18" ry="8" fill="#FF2D6F"/></g>
+          </g>
+        </g>
+        <g id="armCard">
+          <path d="M110 262 Q82 300 96 336" fill="none" stroke="#1A1033" stroke-width="20" stroke-linecap="round"/>
+          <g transform="rotate(-10 78 348)">
+            <rect x="40" y="296" width="78" height="104" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+            <path d="M54 318 h50 M54 336 h38 M54 354 h46 M54 372 h30" stroke="#1A1033" stroke-width="5"/>
+            <rect x="40" y="296" width="78" height="12" fill="#1F5EFF" stroke="#1A1033" stroke-width="6"/>
+          </g>
+          <circle cx="98" cy="342" r="18" fill="#FFFDF5" stroke="#1A1033" stroke-width="6"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <canvas id="fx" width="1920" height="1080"></canvas>
+  <div id="help">
+    <div><b>1 - 8</b>count that answer as said</div>
+    <div><b>X</b>wrong answer</div>
+    <div><b>O</b>pass, right after the face-off</div>
+    <div><b>P</b>start the speed round, or play again at the end</div>
+    <div><b>Space</b>skip what the host is saying</div>
+    <div><b>R</b>repeat the question</div>
+    <div><b>N</b>skip the mic check, or to the next round</div>
+    <div><b>F</b>full screen</div>
+    <div><b>H</b>hide this</div>
+  </div>
+  <div id="gate"></div>
+</div>
+<script src="questions.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
