@@ -317,8 +317,10 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === ' ') {
     // Space opens the mic for one answer; pressed again while it is open, it closes it.
+    // Pressed while the host is still talking, it opens the mic as soon as he is done.
     e.preventDefault();
-    if (IOS || !waiting || !waiting.mic) return;
+    if (IOS) return;
+    if (!waiting || !waiting.mic) { armed = true; return; }
     if (waiting.keys.includes(' ')) { armed = true; waiting.done({ type: 'key', key: ' ' }); }
     else if (armed) { armed = false; waiting.done({ type: 'pause' }); }
     else { armed = true; micOn(waiting.team); }
@@ -552,7 +554,11 @@ function take(kind) {
 // ---------- host lines ----------
 // Besides the questions, this is all the host says: whose turn it is, "Survey says!", points and the winner.
 const call = (team, line) => { setActive(team); return say(`${TEAM_NAME[team]} team, ${line}`); };
-const reveal = () => say('Survey says!', { after: 750 });
+// The words the mic heard go up in the bubble first, written only; the host never says them back.
+const reveal = async heard => {
+  if (heard) { showLine(`“${heard}”`).forEach(w => w.el.classList.add('on')); await sleep(1400); }
+  return say('Survey says!', { after: 750 });
+};
 
 // Listen until there is something to act on: real words or an operator key.
 async function hear(team, keys) {
@@ -630,7 +636,7 @@ async function getAnswer(team) {
   for (;;) {
     const r = await hear(team, ANSWER_KEYS);
     let res = { i: -1, said: '' };
-    if (r.type === 'speech') res = match(r.alts, cur.answers);
+    if (r.type === 'speech') { res = match(r.alts, cur.answers); res.heard = res.said; }
     else if (r.key !== 'x') {
       const i = +r.key - 1;
       if (!cur.answers[i]) continue;
@@ -647,7 +653,7 @@ async function getAnswer(team) {
 // Survey says, a pause, then flip the tile or stamp the X.
 async function crowdSays(res, xs) {
   pose('point');
-  await reveal();
+  await reveal(res.heard);
   pose(null);
   if (res.i < 0) return showX(xs);
   const a = cur.answers[res.i];
