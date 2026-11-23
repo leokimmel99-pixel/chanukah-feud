@@ -142,6 +142,7 @@ async function say(text, o = {}) {
   words.forEach(w => w.el.classList.add('on'));
   talk(false);
   quietAt = performance.now();
+  lineSince = true;
   check();
   await sleep(o.after ?? 260);
   // In a round the question bar sits under the bubble; uncover it once the line is done.
@@ -199,30 +200,41 @@ function speakOne(s, words, rate) {
 
 // ---------- mic ----------
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+// iPhone and iPad (an iPad's Safari says it is a Mac).
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const TROUBLE = {
   none: "This browser can't hear the mic. Open me in Edge or Chrome. Until then, the number keys work.",
   blocked: "I'm not allowed to use the mic. Allow it, then start me again. Until then, the number keys work.",
   nomic: "I can't find a mic. Check that it's plugged in.",
   net: "I can't reach the listening service. Check the internet connection.",
 };
+// On an iPhone only Safari can listen, it needs Dictation on, and there are no number keys.
+if (IOS) Object.assign(TROUBLE, {
+  none: "This browser can't hear the mic. Open me in Safari.",
+  blocked: "I'm not allowed to use the mic. Open me in Safari, allow the mic, and turn on Dictation in Settings. Then start me again.",
+});
 // A Bluetooth speaker plays the host's voice late; the mic waits this long after a line so it doesn't hear it.
 const ECHO = 700;
 let rec = null, recOn = false, want = false, netFails = 0, waiting = null;
+// On an iPhone a session started with no host line since the last one comes back deaf (a WebKit bug),
+// so there every session gets a new recognizer, and the host says a short line first when nothing was said.
+let lineSince = true, nudgedAt = 0;
 let micBad = Rec ? '' : 'none', micTold = '';
 function micTrouble(kind) {
   if (micBad === kind) return;
   micBad = kind;
   if (waiting) waiting.done({ type: 'trouble' });
 }
-if (Rec) {
-  rec = new Rec();
-  rec.lang = 'en-US';
-  rec.continuous = false;
-  rec.interimResults = true;
-  rec.maxAlternatives = 5;
-  rec.onaudiostart = () => { if (want) micEl.classList.add('on'); };
-  rec.onspeechstart = () => micEl.classList.add('heard');
-  rec.onresult = e => {
+function makeRec() {
+  const r = new Rec();
+  r.lang = 'en-US';
+  r.continuous = false;
+  r.interimResults = true;
+  r.maxAlternatives = 5;
+  r.onaudiostart = () => { if (want && r === rec) micEl.classList.add('on'); };
+  r.onspeechstart = () => { if (r === rec) micEl.classList.add('heard'); };
+  r.onresult = e => {
+    if (r !== rec) return;
     netFails = 0;
     if (micBad === 'net' || micBad === 'nomic') micBad = micTold = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -232,25 +244,32 @@ if (Rec) {
       if (alts.length) heard(alts);
     }
   };
-  rec.onerror = e => {
+  r.onerror = e => {
+    if (r !== rec) return;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micTrouble('blocked');
     else if (e.error === 'audio-capture') micTrouble('nomic');
     else if (e.error === 'network' && ++netFails >= 4) micTrouble('net');
   };
-  rec.onend = () => {
+  r.onend = () => {
+    if (r !== rec) return;
     recOn = false;
     micEl.classList.remove('heard');
     if (!want) micEl.classList.remove('on');
+    else if (IOS) nudge();
     else if (micBad !== 'blocked') setTimeout(startRec, micBad ? 3000 : netFails ? 1200 : 80);
   };
+  return r;
 }
+if (Rec) rec = makeRec();
 function startRec() {
   if (!rec || !want || recOn || micBad === 'blocked') return;
+  if (IOS) { rec = makeRec(); lineSince = false; }
   try { rec.start(); } catch (e) { /* already running; onend restarts it */ }
   recOn = true;
 }
 function micOn(team) {
   if (team != null) stage.style.setProperty('--team', TEAM_COLOR[team]);
+  if (IOS && !lineSince && rec && micBad !== 'blocked') { nudge(); return; }
   want = true;
   micEl.classList.remove('heard');
   if (rec && micBad !== 'blocked') setTimeout(startRec, Math.max(0, quietAt + ECHO / FAST - performance.now()));
@@ -260,6 +279,17 @@ function micOff() {
   want = false;
   micEl.classList.remove('on', 'heard');
   if (recOn) try { rec.abort(); } catch (e) {}
+}
+// iPhone: the host's short line before a session that would otherwise start with nothing said.
+async function nudge() {
+  const w = waiting;
+  if (!w) return;
+  const wait = nudgedAt + 8000 / FAST - performance.now();
+  if (wait > 0) await rawSleep(wait);
+  if (waiting !== w || (w.until && w.until - performance.now() < 2500 / FAST)) return;
+  nudgedAt = performance.now();
+  try { await say(w.team == null ? 'Go ahead.' : `${TEAM_NAME[w.team]} team?`); } catch (e) { return; }
+  if (waiting === w) micOn(w.team);
 }
 function heard(alts) {
   if (waiting) waiting.done({ type: 'speech', alts });
@@ -271,7 +301,7 @@ function listen(team, ms, keys = [], mic = true) {
     const t = ms ? setTimeout(() => w.done({ type: 'timeout' }), ms / FAST) : 0;
     const end = () => { clearTimeout(t); if (waiting === w) waiting = null; micOff(); };
     const w = waiting = {
-      keys,
+      keys, team, until: ms ? performance.now() + ms / FAST : 0,
       done: v => { if (waiting !== w) return; end(); resolve(v); },
       fail: e => { if (waiting !== w) return; end(); reject(e); },
     };
@@ -859,20 +889,33 @@ async function unlock() {
     showLine('Tap anywhere to start.').forEach(w => w.el.classList.add('on'));
     await new Promise(go => {
       const start = e => {
+        // A phone counts a touch as a tap only when the finger lifts; sound can't start on the press.
+        if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
         e.stopPropagation();
         removeEventListener('pointerdown', start, true);
+        removeEventListener('touchend', start, true);
         removeEventListener('keydown', start, true);
-        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        // Safari keeps the host silent unless something is spoken inside a tap; this silent space opens his voice.
+        // It goes before full screen, which uses up the tap, and the mic waits until it has finished.
+        if (IOS && window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0;
+          u.onend = u.onerror = go;
+          speechSynthesis.speak(u);
+          rawSleep(1000).then(go);
+        } else go();
         ac.resume().catch(() => {});
-        go();
+        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       };
       addEventListener('pointerdown', start, true);
+      addEventListener('touchend', start, true);
       addEventListener('keydown', start, true);
     });
     gate.classList.remove('on');
     bubble.classList.remove('show');
   }
-  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop()), () => {});
+  // Asks for the mic early. Not on an iPhone: there a second mic stream can deafen the listening.
+  if (navigator.mediaDevices && !IOS) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop()), () => {});
 }
 
 // Before the first game the mic sits big on the board with a level bar that jumps with the room's sound.
@@ -887,7 +930,8 @@ async function micCheck() {
 }
 function meter() {
   let stream = null, raf = 0, off = false, lvl = 0;
-  if (ac && navigator.mediaDevices) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
+  // No level bar on an iPhone, for the same reason as in unlock().
+  if (ac && navigator.mediaDevices && !IOS) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
     if (off) return s.getTracks().forEach(t => t.stop());
     stream = s;
     const an = ac.createAnalyser();
