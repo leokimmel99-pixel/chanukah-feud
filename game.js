@@ -255,7 +255,7 @@ function makeRec() {
     recOn = false;
     micEl.classList.remove('heard');
     if (!want) micEl.classList.remove('on');
-    else if (IOS) nudge();
+    else if (IOS) { micEl.classList.remove('on'); nudge(); }
     else if (micBad !== 'blocked') setTimeout(startRec, micBad ? 3000 : netFails ? 1200 : 80);
   };
   return r;
@@ -930,7 +930,8 @@ async function micCheck() {
 }
 function meter() {
   let stream = null, raf = 0, off = false, lvl = 0;
-  // No level bar on an iPhone, for the same reason as in unlock().
+  // No level bar on an iPhone, for the same reason as in unlock(); there the ringing mic shows it is listening.
+  if (IOS) micEl.querySelector('i').hidden = true;
   if (ac && navigator.mediaDevices && !IOS) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
     if (off) return s.getTracks().forEach(t => t.stop());
     stream = s;
