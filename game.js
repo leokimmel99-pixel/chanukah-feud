@@ -534,16 +534,21 @@ function match(alts, answers) {
   return best.i >= 0 ? best : { i: -1, said: clean(alts[0]) };
 }
 // ---------- questions ----------
-function take(kind) {
+// Main questions play in the order they are written: round n (from 0) gets question n, starting over past the end.
+// Speed-round questions (no n) come at random, none repeated until all have been used.
+function take(kind, n) {
   const list = window.BANK[kind], key = 'surveygame.used.' + kind;
-  let used = [];
-  try { used = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
-  let free = list.map((_, i) => i).filter(i => !used.includes(i));
-  if (!free.length) { used = []; free = list.map((_, i) => i); }
-  const i = pick(free);
-  used.push(i);
-  try { localStorage.setItem(key, JSON.stringify(used)); } catch (e) {}
-  const q = list[i];
+  let i = n;
+  if (n == null) {
+    let used = [];
+    try { used = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+    let free = list.map((_, i) => i).filter(i => !used.includes(i));
+    if (!free.length) { used = []; free = list.map((_, i) => i); }
+    i = pick(free);
+    used.push(i);
+    try { localStorage.setItem(key, JSON.stringify(used)); } catch (e) {}
+  }
+  const q = list[i % list.length];
   return {
     q: q.q,
     answers: q.a.map(([text, pts, alias = []]) => ({ text, pts, open: false, forms: [text, ...alias].map(norm) }))
@@ -591,7 +596,7 @@ async function intro(again) {
 
 async function playRound(n) {
   phase = 'round';
-  cur = take('main');
+  cur = take('main', n);
   mult = MULTS[Math.min(n, 3)];
   bank = 0;
   bankEl.textContent = '0';
