@@ -607,11 +607,15 @@ async function playRound(n) {
   await say(cur.q);
   pose(null);
   showTopic(cur.q);
-  let team = await faceOff(n % 2);
-  team = await passKey(team);
-  team = await control(team);
+  // Blue starts round 1, then the teams take turns starting. Each team keeps what it turns over.
+  const first = n % 2;
+  const cleared = await control(first, "you're up!");
+  await award(first);
+  if (!cleared) {
+    await control(1 - first, 'your turn!');
+    await award(1 - first);
+  }
   await revealRest();
-  await award(team);
   showTopic('');
 }
 
@@ -620,14 +624,6 @@ function showTopic(text) {
   topicEl.textContent = text;
   topicEl.classList.toggle('on', !!text);
   bubble.classList.remove('show');
-}
-
-// The face-off winner plays; pressing O in the next few seconds passes instead.
-async function passKey(team) {
-  phase = 'playpass';
-  setActive(team);
-  const r = await listen(team, 3000, ['o'], false);
-  return r.type === 'key' && r.key === 'o' ? 1 - team : team;
 }
 
 // One answer from a team; i is the board index, -1 when it is not up there.
@@ -665,60 +661,23 @@ async function crowdSays(res, xs) {
   await addBank(a.pts * mult);
 }
 
-async function faceOff(first) {
-  phase = 'faceoff';
-  let team = first, held = null;
-  for (let turn = 0; ; turn++) {
-    await call(team, turn ? 'your turn!' : "you're up!");
-    const res = await getAnswer(team);
-    await crowdSays(res, 1);
-    if (res.i === 0) return team;
-    if (held) {
-      if (res.i >= 0 && (held.i < 0 || res.i < held.i)) return team;
-      if (held.i >= 0) return held.team;
-      held = null;
-      team = 1 - team;
-      continue;
-    }
-    held = { team, i: res.i };
-    team = 1 - team;
-  }
-}
-
-async function control(team) {
+// A team answers until the board is clear (true) or it has 3 wrong (false). No clock.
+async function control(team, line) {
   phase = 'control';
   let strikes = 0;
-  await call(team, "you've got the board!");
+  setStrikes(0);
+  await call(team, line);
   while (strikes < 3) {
     if (cur.answers.every(a => a.open)) {
       pose('cheer', 1400);
       sfx('win');
-      return team;
+      return true;
     }
     const res = await getAnswer(team);
     await crowdSays(res, strikes + 1);
     if (res.i < 0) setStrikes(++strikes);
   }
-  phase = 'steal';
-  const thief = 1 - team;
-  await call(thief, 'you can steal it!');
-  await huddle(10);
-  const res = await getAnswer(thief);
-  await crowdSays(res, 1);
-  return res.i >= 0 ? thief : team;
-}
-
-// Mic stays off so the team can talk it over; Enter ends it early.
-async function huddle(sec) {
-  skipAll = false;
-  timerEl.classList.add('on');
-  for (let s = sec; s > 0 && !skipAll; s--) {
-    timerEl.textContent = s;
-    timerEl.classList.toggle('low', s <= 3);
-    if (s <= 3) sfx('tick');
-    await sleep(1000);
-  }
-  timerEl.classList.remove('on', 'low');
+  return false;
 }
 
 async function revealRest() {
@@ -994,16 +953,19 @@ async function game(again) {
   scoreEl.forEach(e => { e.textContent = '0'; });
   await skippable(() => intro(again));
   let n = 0, winner = -1;
+  // Both teams can score in a round: once one has 300, the higher score wins and a tie plays on.
   while (winner < 0) {
     await skippable(() => playRound(n++));
-    winner = score.findIndex(s => s >= WIN);
+    if (Math.max(...score) >= WIN && score[0] !== score[1]) winner = score[0] > score[1] ? 0 : 1;
   }
-  await skippable(async () => { await gameWon(winner); await speedRound(winner); });
+  await skippable(async () => { await gameWon(winner); if (window.BANK.bonus.length) await speedRound(winner); });
   await skippable(outro);
 }
 async function main() {
   await Promise.race([Promise.all([document.fonts.load('800 62px Shoulders'), document.fonts.load('700 48px Atkinson')]), rawSleep(2500)]).catch(() => {});
   renderBoard([]);
+  // No questions yet: the title stays up and nothing starts.
+  if (!window.BANK.main.length) { titleEl.classList.add('on'); return; }
   await unlock();
   await skippable(micCheck);
   for (let again = false; ; again = true) {
