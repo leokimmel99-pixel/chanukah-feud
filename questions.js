@@ -41,6 +41,21 @@ window.BANK = {
           'falls over', 'falls down', 'falling over', 'falling down', 'always falling']],
       ],
     },
+    // Round 3. Points made up again. Right after the question the host calls "Kids round!" in big words and a deeper voice.
+    {
+      q: 'Pieces of Chanukah?',
+      shout: 'Kids round!',
+      a: [
+        ['Menorah', 28, ['~menorah', 'candle holder', 'candelabra', 'chanukiah', 'hanukkiah']],
+        ['Dreidel', 20, ['~dreidel', 'dradle', '~sevivon', 'spinning top']],
+        ['Presents', 14, ['presence', 'gifts']],
+        ['Latkes', 11, ['~latkes', 'potato pancakes', 'pancakes']],
+        ['Donuts', 9, ['doughnuts', 'jelly', '~sufganiyot', '~sufganiyah']],
+        ['Candles', 8, ['menorah candles', 'lights', '~shamash', '~shammes']],
+        ['Gelt', 6, ['~gelt', 'guilt', 'geld', 'chocolate coins', 'coins', 'money', 'chocolate']],
+        ['Olive oil', 4, ['oil', 'olive']],
+      ],
+    },
   ],
 
   // Speed round: short questions, read fast. Skipped while this is empty.

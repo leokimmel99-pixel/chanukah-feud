@@ -51,6 +51,11 @@ body{
   opacity:0;transform:scale(.4);transition:transform .55s var(--spring),opacity .25s var(--out);pointer-events:none}
 #title.on{opacity:1;transform:scale(1)}
 #title.bump{animation:bump .6s var(--spring)}
+#shout{position:absolute;left:190px;top:204px;width:1290px;height:558px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#shout b{padding:14px 56px 22px;background:repeating-linear-gradient(135deg,var(--sun) 0 18px,var(--sun-2) 18px 36px);border:8px solid var(--ink);box-shadow:16px 18px 0 rgba(26,16,51,.35);
+  font:900 200px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:var(--ink);
+  opacity:0;transform:scale(.4) rotate(-12deg);transition:transform .35s var(--io),opacity .2s var(--out)}
+#shout.on b{opacity:1;transform:rotate(-3deg);transition:transform .6s var(--spring),opacity .2s var(--out)}
 #strikes{position:absolute;left:820px;top:156px;width:292px;display:flex;justify-content:center;gap:14px}
 #strikes span{width:40px;height:34px;border:5px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;
   font:900 40px/1 var(--display);color:var(--paper);transition:background .3s var(--out),transform .4s var(--spring)}
@@ -192,6 +197,7 @@ body{
   <div id="bonusBoard"></div>
   <div id="bigx"></div>
   <div id="title">Chanukah Feud</div>
+  <div id="shout"><b></b></div>
 
   <div id="mic"><svg viewBox="0 0 64 64"><rect x="22" y="4" width="20" height="34" fill="var(--paper)" stroke="var(--ink)" stroke-width="5"/><path d="M14 28 v4 q0 16 18 16 q18 0 18 -16 v-4 M32 48 v10 M20 60 h24" fill="none" stroke="var(--ink)" stroke-width="5"/></svg><i></i></div>
   <div id="bubble"><span id="bubbleText"></span></div>

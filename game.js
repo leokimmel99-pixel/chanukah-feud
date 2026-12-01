@@ -3,7 +3,7 @@
 'use strict';
 
 const $ = s => document.querySelector(s);
-const stage = $('#stage'), board = $('#board'), bonusBoard = $('#bonusBoard'), bigx = $('#bigx'), titleEl = $('#title');
+const stage = $('#stage'), board = $('#board'), bonusBoard = $('#bonusBoard'), bigx = $('#bigx'), titleEl = $('#title'), shoutEl = $('#shout');
 const bankEl = $('#bank'), multEl = $('#mult'), timerEl = $('#timer'), micEl = $('#mic');
 const bubble = $('#bubble'), bubbleText = $('#bubbleText'), hostWrap = $('#hostWrap'), topicEl = $('#topic');
 const helpEl = $('#help'), gate = $('#gate'), fx = $('#fx'), fixEl = $('#fix'), fixIn = $('#fix input');
@@ -133,11 +133,12 @@ async function say(text, o = {}) {
   check();
   micOff();
   skipAll = false;
-  const words = showLine(text);
+  // big: the line is up in the banner (shout), so the bubble keeps what it shows.
+  const words = o.big ? [] : showLine(text);
   hostWrap.classList.toggle('up', text.includes('!'));
   for (const s of sentences(text)) {
     if (skipAll) break;
-    await speakOne(s, words.filter(w => w.at >= s.start && w.at < s.end), o.rate || 1);
+    await speakOne(s, words.filter(w => w.at >= s.start && w.at < s.end), o.rate || 1, o.pitch || 1);
   }
   words.forEach(w => w.el.classList.add('on'));
   talk(false);
@@ -148,7 +149,7 @@ async function say(text, o = {}) {
   // In a round the question bar sits under the bubble; uncover it once the line is done.
   if (topicEl.classList.contains('on')) bubble.classList.remove('show');
 }
-function speakOne(s, words, rate) {
+function speakOne(s, words, rate, pitch) {
   const est = (400 + words.length * 330 + (s.text.match(/[,.!?]/g) || []).length * 160) / rate / FAST;
   const len = Math.max(1, s.end - s.start);
   return new Promise(done => {
@@ -176,6 +177,7 @@ function speakOne(s, words, rate) {
     const u = utter = new SpeechSynthesisUtterance(s.text); // kept in a variable: Chrome drops onend for collected utterances
     if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
     u.rate = rate;
+    u.pitch = pitch;
     u.onstart = begin;
     u.onboundary = e => {
       if (e.name && e.name !== 'word') return;
@@ -455,6 +457,7 @@ function setActive(team) {
 function tidy() {
   micOff();
   titleEl.classList.remove('on');
+  shoutEl.classList.remove('on');
   showTopic('');
   bigx.textContent = '';
   bigx.classList.remove('fade');
@@ -602,19 +605,28 @@ function take(kind, n) {
   const q = list[i % list.length];
   return {
     q: q.q,
+    shout: q.shout,
     answers: q.a.map(([text, pts, alias = []]) => ({ text, pts, open: false, forms: [text, ...alias].map(f => ({ ...norm(f), name: f[0] === '~' })) }))
       .sort((a, b) => b.pts - a.pts).slice(0, 8),
   };
 }
 
 // ---------- host lines ----------
-// Besides the questions, this is all the host says: whose turn it is, "Survey says!", points and the winner.
+// Besides the questions and round calls ("Kids round!"), this is all the host says: whose turn it is, "Survey says!", points and the winner.
 const call = (team, line) => { setActive(team); return say(`${TEAM_NAME[team]} team, ${line}`); };
 // The words the mic heard go up in the bubble first, written only; the host never says them back.
 const reveal = async heard => {
   if (heard) { showLine(`“${heard}”`).forEach(w => w.el.classList.add('on')); await sleep(1400); }
   return say('Survey says!', { after: 750 });
 };
+// A round call: big words over the board, said slower and lower. The bubble keeps the question.
+async function shout(text) {
+  shoutEl.firstChild.textContent = text;
+  shoutEl.classList.add('on');
+  pose('cheer', 1200);
+  await say(text, { rate: 0.8, pitch: 0.4, big: true, after: 900 });
+  shoutEl.classList.remove('on');
+}
 
 // Listen until there is something to act on: real words or an operator key.
 async function hear(team, keys) {
@@ -662,6 +674,7 @@ async function playRound(n) {
   lastQ = cur.q;
   await say(cur.q);
   pose(null);
+  if (cur.shout) await shout(cur.shout);
   showTopic(cur.q);
   // Blue starts round 1, then the teams take turns starting. Each team keeps what it turns over.
   const first = n % 2;
