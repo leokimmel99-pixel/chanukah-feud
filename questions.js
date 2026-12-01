@@ -56,6 +56,15 @@ window.BANK = {
         ['Olive oil', 4, ['oil', 'olive']],
       ],
     },
+    // Round 4. Points made up again.
+    {
+      q: 'Most unfiltered things in our family?',
+      a: [
+        ['Moshe', 60, ['~moshe', '~moishe', 'moisha', 'moses', 'mosha', 'mosh', 'moshay', 'moe shay', 'mo shay']],
+        ['Joking with or about Bubbie', 40, ['joking', 'joke', 'jokes', 'joking around', 'joking with bubbie', 'joking about bubbie', 'bubbie jokes',
+          'teasing', 'teasing bubbie', 'making fun', 'making fun of bubbie', 'roasting', 'roasting bubbie', 'kidding']],
+      ],
+    },
   ],
 
   // Speed round: short questions, read fast. Skipped while this is empty.
