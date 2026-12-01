@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const stage = $('#stage'), board = $('#board'), bonusBoard = $('#bonusBoard'), bigx = $('#bigx'), titleEl = $('#title');
 const bankEl = $('#bank'), multEl = $('#mult'), timerEl = $('#timer'), micEl = $('#mic');
 const bubble = $('#bubble'), bubbleText = $('#bubbleText'), hostWrap = $('#hostWrap'), topicEl = $('#topic');
-const helpEl = $('#help'), gate = $('#gate'), fx = $('#fx');
+const helpEl = $('#help'), gate = $('#gate'), fx = $('#fx'), fixEl = $('#fix'), fixIn = $('#fix input');
 const teamEl = [$('#t0'), $('#t1')], scoreEl = teamEl.map(t => t.querySelector('.score'));
 const strikeEls = [...document.querySelectorAll('#strikes span')];
 
@@ -313,7 +313,7 @@ function listen(team, ms, keys = [], mic = true) {
 
 // ---------- operator keys ----------
 addEventListener('keydown', e => {
-  if (gate.classList.contains('on') || e.repeat) return;
+  if (gate.classList.contains('on') || e.repeat || e.target === fixIn) return;
   const k = e.key.toLowerCase();
   if (k === ' ') {
     // Space opens the mic for one answer; pressed again while it is open, it closes it.
@@ -336,8 +336,36 @@ addEventListener('keydown', e => {
     skipAll = true;
     if (skipLine) skipLine();
     if (waiting) waiting.fail(ABORT);
+    if (fixWant) fixText(null);
   } else if (waiting && (k === 'r' || waiting.keys.includes(k))) waiting.done({ type: 'key', key: k });
 });
+
+// ---------- take back an X ----------
+// When the mic heard wrong, clicking the X (a lit strike box, or the big X while it shows) takes it back
+// and opens a box for the real answer; control() picks it up before the next answer.
+let fixWant = false, fixText = null, fixP = null;
+const nextFix = () => (fixP = new Promise(r => { fixText = r; }));
+stage.addEventListener('click', e => {
+  if (phase !== 'control' || fixWant || !e.target.closest('#strikes span.on, #bigx svg')) return;
+  if (!waiting && !bigx.firstChild) return;
+  fixWant = true;
+  nextFix();
+  fixIn.value = '';
+  fixEl.classList.add('on');
+  fixIn.focus();
+  if (waiting) waiting.done({ type: 'fix' });
+});
+// Enter sends what was typed (blank just removes the X); Esc keeps the X.
+fixIn.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  e.preventDefault();
+  fixText(e.key === 'Enter' ? fixIn.value.trim() : null);
+});
+function closeFix() {
+  fixWant = false;
+  fixEl.classList.remove('on');
+  fixIn.blur();
+}
 
 // ---------- host ----------
 function pose(name, ms) {
@@ -430,6 +458,7 @@ function tidy() {
   showTopic('');
   bigx.textContent = '';
   bigx.classList.remove('fade');
+  closeFix();
   timerEl.classList.remove('on', 'low');
   pose(null);
   talk(false);
@@ -471,7 +500,7 @@ function confetti() {
 
 // ---------- hearing answers ----------
 const NUM = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
-const LEADIN = /\b(i think( it'?s)?|i'?d say|i would say|i'?ll say|i will say|i say|we say|we'?ll say|we will say|(i'?m|we'?re) (gonna|going to) say|(gonna|going to) say|(let'?s )?go with|going with|let'?s say|(our|my|the) answer is|how about|what about|is it|it'?s|survey says|show me)\b/g;
+const LEADIN = /\b(i think( it'?s)?|i'?d say|i would say|i'?ll say|i will say|i say|we say|we'?ll say|we will say|(i'?m|we'?re) (gonna|going to) say|(gonna|going to) say|(let'?s )?go with|going with|let'?s say|(our|my|the) answer is|how about|what about|is it|it'?s|kind of|sort of|kinda|sorta|survey says|show me)\b/g;
 const FILLER = new Set('a an the um umm uh uhh er erm ah oh hmm hm like maybe probably perhaps so well okay ok just please yeah some my our your their its i'.split(' '));
 const REPEAT = /\b(repeat|say (that|it) again|what was the question|what'?s the question|read it again)\b/i;
 const YES = /\b(yes|yeah|yep|yup|sure|again|okay|ok|let'?s go|absolutely|of course|play)\b/i;
@@ -502,6 +531,10 @@ function lev(a, b) {
   }
   return prev[b.length];
 }
+// Roughly how a word sounds: vowels blur together, doubled letters count once, and sh/ch/kh spellings agree.
+function sound(w) {
+  return w.replace(/ph/g, 'f').replace(/sc?h/g, 'S').replace(/[ck]h|ck|c|q/g, 'k').replace(/(.)\1+/g, '$1').replace(/h$/, '').replace(/[aeiouy]+/g, 'a');
+}
 function likeness(h, c) {
   if (!c.core) return h.full === c.full ? 1 : 0;
   if (!h.core) return 0;
@@ -509,15 +542,33 @@ function likeness(h, c) {
   if (h.core.replace(/ /g, '') === c.core.replace(/ /g, '')) return 0.97;
   const H = ` ${h.core} `, C = ` ${c.core} `;
   if (H.includes(C)) return 0.9 + Math.min(c.core.length, 20) / 400;
-  if (h.core.length > 2 && C.includes(H)) return 0.84;
-  const r = 1 - lev(h.core, c.core) / Math.max(h.core.length, c.core.length);
-  let best = r >= 0.78 ? r * 0.95 : 0;
-  if (!c.core.includes(' ') && c.core.length >= 4) {
-    for (const w of h.core.split(' ')) {
-      if (w.length < 3 || w[0] !== c.core[0]) continue; // keeps "know" off "snow", "potato" off "tomato"
-      const d = lev(w, c.core);
-      if (d <= (c.core.length >= 7 ? 2 : 1)) best = Math.max(best, 0.86 - d * 0.02);
+  // Part of a longer answer counts only from two words up: "talking politics", not "talking".
+  if (h.core.includes(' ') && C.includes(H)) return 0.84;
+  if (c.core.includes(' ')) {
+    const r = 1 - lev(h.core, c.core) / Math.max(h.core.length, c.core.length);
+    return r >= 0.78 ? r * 0.95 : 0;
+  }
+  if (c.core.length < 4) return 0;
+  const ws = h.core.split(' ');
+  let best = 0;
+  if (!c.name) {
+    // Ordinary words only take another ending ("balanced", "lovin"), so "live" stays off "love" and "show" off "slow".
+    for (const w of ws) {
+      const [a, b] = w.length < c.core.length ? [w, c.core] : [c.core, w];
+      if (a.length >= 4 && b.length - a.length <= 2 && b.startsWith(a)) best = Math.max(best, 0.86 - (b.length - a.length) * 0.02);
     }
+    return best;
+  }
+  // Names also take close spellings. Each word, plus each pair run together: the mic splits names it doesn't know ("shy tell", "Moe Shay").
+  const cs = sound(c.core);
+  for (const w of [...ws, ...ws.slice(1).map((x, j) => ws[j] + x)]) {
+    if (w.length < 3 || w[0] !== c.core[0]) continue; // keeps "know" off "snow", "potato" off "tomato"
+    const d = lev(w, c.core), ds = lev(sound(w), cs);
+    // Short names need one letter off and the same sound: "Moshy" yes, "most" and "more" no.
+    if (c.core.length < 7) { if (d <= 1 && !ds) best = Math.max(best, 0.86 - d * 0.02); continue; }
+    if (d <= 2) best = Math.max(best, 0.86 - d * 0.02);
+    if (cs.length < 5) continue; // same sound, other spelling ("hula kick" for halachic)
+    if (ds <= (cs.length >= 7 ? 1 : 0)) best = Math.max(best, 0.85 - ds * 0.02);
   }
   return best;
 }
@@ -551,7 +602,7 @@ function take(kind, n) {
   const q = list[i % list.length];
   return {
     q: q.q,
-    answers: q.a.map(([text, pts, alias = []]) => ({ text, pts, open: false, forms: [text, ...alias].map(norm) }))
+    answers: q.a.map(([text, pts, alias = []]) => ({ text, pts, open: false, forms: [text, ...alias].map(f => ({ ...norm(f), name: f[0] === '~' })) }))
       .sort((a, b) => b.pts - a.pts).slice(0, 8),
   };
 }
@@ -636,6 +687,7 @@ async function getAnswer(team) {
   setActive(team);
   for (;;) {
     const r = await hear(team, ANSWER_KEYS);
+    if (r.type === 'fix') return null;
     let res = { i: -1, said: '' };
     if (r.type === 'speech') { res = match(r.alts, cur.answers); res.heard = res.said; }
     else if (r.key !== 'x') {
@@ -667,22 +719,56 @@ async function crowdSays(res, xs) {
 }
 
 // A team answers until the board is clear (true) or it has 3 wrong (false). No clock.
+// An X clicked away (see take back) is dealt with before the next answer.
 async function control(team, line) {
   phase = 'control';
   let strikes = 0;
   setStrikes(0);
   await call(team, line);
-  while (strikes < 3) {
+  for (;;) {
+    if (fixWant) strikes = await takeBack(strikes);
     if (cur.answers.every(a => a.open)) {
       pose('cheer', 1400);
       sfx('win');
       return true;
     }
+    if (strikes === 3) {
+      // A short wait after the third X, in case it gets clicked away.
+      await listen(team, 2500, [], false);
+      if (fixWant) continue;
+      return false;
+    }
     const res = await getAnswer(team);
+    if (!res) continue;
     await crowdSays(res, strikes + 1);
     if (res.i < 0) setStrikes(++strikes);
   }
-  return false;
+}
+
+// Removes the last X, then judges the typed answer like a spoken one.
+// Blank just leaves the X off; Esc puts it back; an answer already on the board buzzes and the box stays.
+async function takeBack(strikes) {
+  setStrikes(--strikes);
+  for (;;) {
+    const text = await fixP;
+    if (!text) {
+      closeFix();
+      if (text === null) setStrikes(++strikes);
+      return strikes;
+    }
+    const res = match([text], cur.answers);
+    res.heard = res.said;
+    if (res.i >= 0 && cur.answers[res.i].open) {
+      sfx('nope');
+      nextFix();
+      fixIn.select();
+      continue;
+    }
+    closeFix();
+    await crowdSays(res, strikes + 1);
+    if (res.i < 0) setStrikes(++strikes);
+    return strikes;
+  }
 }
 
 async function revealRest() {

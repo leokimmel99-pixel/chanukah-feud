@@ -1,7 +1,8 @@
 // Leo's questions go here, in round order: round 1 plays the first question, round 2 the second, and so on.
 // A game that runs past the end of the list starts over at the first. While main is empty the game stays on the title screen.
 // Format: { q: question, a: [[answer on the board, points, [other ways people say it]], ...] }
-// The board shows the top 8. Plurals, "um", "I think it's" and close spellings are handled in game.js.
+// The board shows the top 8. Plurals, other endings, "um" and "I think it's" are handled in game.js.
+// A "~" marks a name: only names also match close spellings ("Moishe", "Bubby"), so ordinary words don't flip the wrong answer.
 // When what a player says fits two answers, the longest matching "other way" wins (a tie goes to the higher answer),
 // so phrases that mix two answers ("Tante arguing") are listed whole under the answer they mean.
 window.BANK = {
@@ -10,20 +11,34 @@ window.BANK = {
     {
       q: 'Most common things to happen at our family dinners, events and simchas?',
       a: [
-        ['Michael talking politics', 35, ['michael', 'politics', 'political', 'politician', 'election', 'government',
+        ['Michael talking politics', 35, ['~michael', 'politics', 'political', 'politician', 'election', 'government',
           'about politics', 'over politics', 'debating politics', 'politics argument',
           'michael argument', 'michael debating', 'michael fighting']],
-        ['Moshe getting into an argument', 25, ['moshe', 'moishe', 'moisha', 'moses', 'argument', 'arguing', 'argue', 'argued',
+        ['Moshe getting into an argument', 25, ['~moshe', '~moishe', 'moisha', 'moses', 'mosha', 'mosh', 'moshay', 'moe shay', 'mo shay', 'argument', 'arguing', 'argue', 'argued',
           'fight', 'fighting', 'fought', 'disagreement', 'moshe debate', 'moshe debating']],
-        ['Tante having an halachic debate', 20, ['tante', 'tanta', 'dante', 'aunt', 'auntie', 'halachic', 'halacha', 'halakha', 'halakhic',
+        ['Tante having an halachic debate', 20, ['~tante', '~tanta', 'dante', 'aunt', 'auntie', '~halachic', '~halacha', '~halakha', 'halakhic',
           'jewish law', 'torah', 'talmud', 'gemara', 'religion', 'religious', 'debate', 'debating',
           'tante arguing', 'tante argue', 'tante argument', 'tante fight', 'tante fighting',
           'about halacha', 'over halacha', 'halachic argument', 'halacha argument', 'arguing halacha',
           'about torah', 'about religion', 'religious argument']],
-        ['Leora not being there', 12, ['leora', 'liora', 'laura', 'lior', 'not being there', 'not there', 'never there',
+        ['Leora not being there', 12, ['~leora', '~liora', 'laura', 'lara', 'lior', 'not being there', 'not there', 'never there',
           'not here', 'isnt there', 'wasnt there', 'missing', 'absent', 'no show', 'not showing up', 'never shows up', 'doesnt show up', 'not coming', 'never comes',
           'doesnt come']],
-        ['Bubbie having a new sheitel', 8, ['bubbie', 'bubbe', 'bobby', 'sheitel', 'shaitel', 'shaytel', 'wig']],
+        ['Bubbie having a new sheitel', 8, ['~bubbie', '~bubbe', 'bubby', 'bubba', 'bobby', 'boobie', 'booby', '~sheitel', '~shaitel', 'shaytel', 'shytel', 'shy tell', 'shtetl', 'wig']],
+      ],
+    },
+    // Round 2. Points made up again; Leo will decide them later.
+    {
+      q: 'One word to describe Bubbie?',
+      a: [
+        ['Loving/caring', 35, ['loving', 'caring', 'love', 'loves', 'lovely', 'lovable', 'care', 'cares', 'kind', 'kindness', 'sweet', 'warm',
+          'affectionate', 'nurturing', 'giving', 'compassionate',
+          'sweetheart', 'kindhearted', 'warmhearted', 'gentle', 'tender']],
+        ['Slow', 25, ['slow', 'slowly', 'slower', 'slowest', 'slowness', 'slowpoke', 'sluggish', 'takes forever', 'takes her time']],
+        ['Fragile', 20, ['fragile', 'fragility', 'frail', 'delicate', 'breakable', 'weak', 'week', 'weakness', 'feeble', 'brittle']],
+        ['Forgetful', 12, ['forgetful', 'forgetfulness', 'forgets', 'forget', 'forgetting', 'forgot', 'memory', 'absent minded', 'senile']],
+        ['Unbalanced', 8, ['unbalanced', 'unbalance', 'imbalanced', 'imbalance', 'not balanced', 'off balance', 'balance', 'unsteady', 'unstable', 'wobbly', 'wobble', 'shaky', 'clumsy',
+          'falls over', 'falls down', 'falling over', 'falling down', 'always falling']],
       ],
     },
   ],

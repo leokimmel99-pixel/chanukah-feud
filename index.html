@@ -98,6 +98,11 @@ body{
 #bigx svg:nth-child(2){animation-delay:.08s}
 #bigx svg:nth-child(3){animation-delay:.16s}
 #bigx.fade svg{opacity:0;transform:scale(.85);transition:opacity .35s var(--out),transform .35s var(--out)}
+#bigx svg,#strikes span.on{pointer-events:auto;cursor:pointer}
+#fix{position:absolute;left:190px;top:800px;width:1290px;box-sizing:border-box;padding:18px;background:var(--sun);border:6px solid var(--ink);box-shadow:14px 16px 0 rgba(26,16,51,.35);display:none}
+#fix.on{display:block;animation:fixIn .4s var(--spring)}
+@keyframes fixIn{from{opacity:0;transform:translateY(16px)}}
+#fix input{display:block;width:100%;box-sizing:border-box;padding:12px 22px;border:5px solid var(--ink);border-radius:0;outline:0;background:var(--paper);color:var(--ink);font:700 46px/1.1 var(--body);caret-color:var(--punch)}
 @keyframes xIn{from{opacity:0;transform:scale(2.4) rotate(-16deg)}to{opacity:1;transform:scale(1) rotate(-4deg)}}
 
 /* speech bubble */
@@ -114,6 +119,7 @@ body{
   box-shadow:14px 16px 0 rgba(26,16,51,.35);font:700 38px/1.18 var(--body);opacity:0;transform:translateY(16px);transition:opacity .25s var(--out),transform .45s var(--spring)}
 #topic.on{opacity:1;transform:none;transition:opacity .25s var(--out) .12s,transform .45s var(--spring) .12s}
 #bubble.show + #topic{opacity:0;transform:translateY(16px);transition:opacity .1s var(--out),transform .45s var(--spring)}
+#stage:has(#fix.on) #topic{opacity:0;transform:translateY(16px);transition:opacity .1s var(--out),transform .45s var(--spring)}
 
 /* mic */
 #mic{position:absolute;left:40px;top:830px;width:120px;height:120px;box-sizing:border-box;border:6px solid var(--ink);background:var(--paper);
@@ -246,10 +252,13 @@ body{
     </svg>
   </div>
 
+  <div id="fix"><input autocomplete="off" spellcheck="false"></div>
+
   <canvas id="fx" width="1920" height="1080"></canvas>
   <div id="help">
     <div><b>1 - 8</b>count that answer as said</div>
     <div><b>X</b>wrong answer</div>
+    <div><b>Click X</b>the mic heard wrong: takes that X back, type the answer, Enter (Esc keeps the X)</div>
     <div><b>O</b>pass, in the speed round</div>
     <div><b>P</b>start the speed round, or play again at the end</div>
     <div><b>Space</b>mic on for one answer, or off again</div>
