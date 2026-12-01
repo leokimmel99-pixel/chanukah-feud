@@ -12,7 +12,7 @@ const strikeEls = [...document.querySelectorAll('#strikes span')];
 
 const FAST = Math.max(1, +new URLSearchParams(location.search).get('fast') || 1); // tests only: ?fast=4
 const TEAM_COLOR = ['var(--punch)', 'var(--paper)'], TEAM_NAME = ['Blue', 'White'];
-const WIN = 300, SPEED_WIN = 200, MULTS = [1, 1, 2, 3];
+const SPEED_WIN = 200, MULTS = [1, 1, 2, 3];
 const ANSWER_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', 'x'];
 
 let cur = null, mult = 1, bank = 0, score = [0, 0], phase = 'start', lastQ = '';
@@ -1057,10 +1057,10 @@ async function game(again) {
   scoreEl.forEach(e => { e.textContent = '0'; });
   await skippable(() => intro(again));
   let n = 0, winner = -1;
-  // Both teams can score in a round: once one has 300, the higher score wins and a tie plays on.
+  // Both teams can score in a round: once every question has been played, the higher score wins and a tie plays on.
   while (winner < 0) {
     await skippable(() => playRound(n++));
-    if (Math.max(...score) >= WIN && score[0] !== score[1]) winner = score[0] > score[1] ? 0 : 1;
+    if (n >= window.BANK.main.length && score[0] !== score[1]) winner = score[0] > score[1] ? 0 : 1;
   }
   await skippable(async () => { await gameWon(winner); if (window.BANK.bonus.length) await speedRound(winner); });
   await skippable(outro);
