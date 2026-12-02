@@ -65,6 +65,19 @@ window.BANK = {
           'teasing', 'teasing bubbie', 'making fun', 'making fun of bubbie', 'roasting', 'roasting bubbie', 'kidding']],
       ],
     },
+    // Round 5 (plays at x3). Points made up again.
+    {
+      q: "Explain Bubbie's cooking in as few words as possible.",
+      a: [
+        ['50/50', 35, ['fifty fifty', '50 50', 'half and half', 'hit or miss', 'hit and miss', 'so so', 'sometimes good sometimes bad', 'sometimes good']],
+        ['Likes to experiment', 25, ['experiment', 'experiments', 'experimenting', 'experimental', 'tries new things', 'trying new things', 'creative']],
+        ['Different every time', 20, ['different every time', 'different each time', 'different', 'never the same', 'always different',
+          'changes every time', 'inconsistent', 'unpredictable', 'random']],
+        ['Interesting', 12, ['interesting', 'unique', 'unusual', 'weird', 'strange', 'odd']],
+        ['Lacks sugar and seasoning', 8, ['lacks sugar', 'lacks seasoning', 'no sugar', 'no seasoning', 'not enough sugar', 'not enough seasoning',
+          'needs sugar', 'needs seasoning', 'needs salt', 'no salt', 'bland', 'no flavor', 'no taste', 'tasteless', 'unseasoned', 'not sweet', 'flavorless']],
+      ],
+    },
   ],
 
   // Speed round: short questions, read fast. Skipped while this is empty.
