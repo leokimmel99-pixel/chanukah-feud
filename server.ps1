@@ -1,23 +1,24 @@
 # Local server for the game. Play.cmd starts it hidden. It opens the game
 # window, then quits once the page has stopped pinging for 90 seconds.
 $root = $PSScriptRoot
-$types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.woff2' = 'font/woff2' }
+$types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.woff2' = 'font/woff2'; '.mp3' = 'audio/mpeg' }
 
 function Open-Game($url) {
-  $profileDir = Join-Path $env:LOCALAPPDATA 'SurveyGameProfile'
   # The mic is allowed without asking. --test-type hides the warning bar
   # the browser would otherwise show for that.
   $flags = "--app=$url --start-fullscreen --autoplay-policy=no-user-gesture-required " +
            "--use-fake-ui-for-media-stream --test-type " +
-           "--no-first-run --no-default-browser-check `"--user-data-dir=$profileDir`""
+           "--no-first-run --no-default-browser-check"
   # With a TV or monitor plugged in as a second screen, the game opens on that screen.
   try {
     Add-Type -AssemblyName System.Windows.Forms
     $tv = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1
     if ($tv) { $flags += " --window-position=$($tv.Bounds.X + 50),$($tv.Bounds.Y + 50)" }
   } catch {}
-  foreach ($browser in 'msedge', 'chrome') {
-    try { Start-Process $browser -ArgumentList $flags -ErrorAction Stop; return } catch {}
+  # Chrome first: its listening is the one tested with the stand mic. Each browser keeps its own profile.
+  foreach ($browser in 'chrome', 'msedge') {
+    $profileDir = Join-Path $env:LOCALAPPDATA "SurveyGameProfile-$browser"
+    try { Start-Process $browser -ArgumentList "$flags `"--user-data-dir=$profileDir`"" -ErrorAction Stop; return } catch {}
   }
   Start-Process $url
 }
@@ -65,6 +66,9 @@ $micBack = $null
 $micLog = Join-Path $root 'mic-log.txt'
 Set-Content -LiteralPath $micLog -Value "Game started $(Get-Date -Format 'yyyy-MM-dd HH:mm')" -Encoding UTF8
 $Error.Clear()
+# The projector's sound is set to one normal level first (volume.ps1).
+try { . (Join-Path $root 'volume.ps1'); Set-ProjectorVolume }
+catch { "Error: $_" | Add-Content -LiteralPath $micLog -Encoding UTF8; $Error.Clear() }
 try { . (Join-Path $root 'mic.ps1'); $micBack = Use-CableMic }
 catch { $Error | ForEach-Object { "Error: $_" } | Add-Content -LiteralPath $micLog -Encoding UTF8 }
 Open-Game "http://localhost:$port/"

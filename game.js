@@ -79,15 +79,15 @@ function hiss(at, dur, f0, f1, vol) {
   s.stop(t + dur + 0.05);
 }
 const SFX = {
-  flip: () => hiss(0, 0.32, 2600, 500, 0.35),
-  ding: () => { tone(1046.5, 0, 0.9, 'sine', 0.3); tone(1568, 0.08, 1.2, 'sine', 0.24); tone(3136, 0.08, 0.4, 'sine', 0.05); },
-  top: () => { [784, 1046.5, 1318.5, 1568].forEach((f, i) => tone(f, i * 0.07, 0.8, 'triangle', 0.2)); tone(2093, 0.28, 1.4, 'sine', 0.18); },
-  buzz: () => { tone(92, 0, 0.8, 'sawtooth', 0.2); tone(97, 0, 0.8, 'square', 0.1); hiss(0, 0.5, 300, 200, 0.12); },
-  nope: () => { tone(180, 0, 0.16, 'square', 0.12); tone(180, 0.2, 0.16, 'square', 0.12); },
+  flip: () => hiss(0, 0.32, 2600, 500, 2),
+  ding: () => { tone(1046.5, 0, 0.9, 'sine', 0.66); tone(1568, 0.08, 1.2, 'sine', 0.52); tone(3136, 0.08, 0.4, 'sine', 0.11); },
+  top: () => { [784, 1046.5, 1318.5, 1568].forEach((f, i) => tone(f, i * 0.07, 0.8, 'triangle', 0.49)); tone(2093, 0.28, 1.4, 'sine', 0.44); },
+  buzz: () => { tone(92, 0, 0.8, 'sawtooth', 0.89); tone(97, 0, 0.8, 'square', 0.45); hiss(0, 0.5, 300, 200, 0.54); },
+  nope: () => { tone(180, 0, 0.16, 'square', 0.72); tone(180, 0.2, 0.16, 'square', 0.72); },
   tick: () => tone(2100, 0, 0.05, 'square', 0.05),
   blip: () => tone(1500 + Math.random() * 300, 0, 0.05, 'square', 0.04),
-  sting: () => { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, i * 0.09, 0.35, 'triangle', 0.18)); hiss(0, 0.5, 800, 4000, 0.08); },
-  win: () => [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.13, i === 5 ? 1.6 : 0.4, 'triangle', 0.22)),
+  sting: () => { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, i * 0.09, 0.35, 'triangle', 0.79)); hiss(0, 0.5, 800, 4000, 0.35); },
+  win: () => [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.13, i === 5 ? 1.6 : 0.4, 'triangle', 0.88)),
 };
 function sfx(name) {
   if (!ac || ac.state !== 'running') return;
@@ -106,6 +106,31 @@ function pickVoice() {
   if (!voice) voice = en.find(v => /en.US/i.test(v.lang)) || en[0] || null;
 }
 if (synth) { pickVoice(); synth.addEventListener('voiceschanged', pickVoice); }
+
+// The host's own recordings (voice/lines.js, made by tts/make_lines.py), looked up by a sentence's words.
+// An iPhone keeps the browser's voice: its deaf-mic fix (lineSince) was found with that voice.
+const VOICE = window.VOICE || {};
+function clipsFor(text) {
+  if (IOS) return null;
+  const w = text.toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9' ]/g, ' ').split(' ').filter(Boolean);
+  if (VOICE[w.join(' ')]) return [VOICE[w.join(' ')]];
+  // The award is two recordings: "Blue team gets" and "35 points".
+  for (let i = 1; i < w.length; i++) {
+    const a = VOICE[w.slice(0, i).join(' ')], b = VOICE[w.slice(i).join(' ')];
+    if (a && b) return [a, b];
+  }
+  return null;
+}
+// The recordings and the sounds play out of the projector (HDMI) when it is plugged in, else the usual speaker.
+// Device names show only once the mic is allowed, so unlock() calls this after asking for it.
+let speaker = '';
+function pickSpeaker() {
+  navigator.mediaDevices.enumerateDevices().then(all => {
+    const d = all.find(d => d.kind === 'audiooutput' && !/^(default|communications)$/.test(d.deviceId) && /HDMI|Display Audio/i.test(d.label));
+    speaker = d ? d.deviceId : '';
+    if (ac && ac.setSinkId) ac.setSinkId(speaker).catch(() => {});
+  }, () => {});
+}
 
 function sentences(text) {
   const list = [], re = /[^.!?]+[.!?]*\s*/g;
@@ -150,17 +175,21 @@ async function say(text, o = {}) {
   if (topicEl.classList.contains('on')) bubble.classList.remove('show');
 }
 function speakOne(s, words, rate, pitch) {
-  const est = (400 + words.length * 330 + (s.text.match(/[,.!?]/g) || []).length * 160) / rate / FAST;
+  const clips = clipsFor(s.text);
+  const est = (clips ? clips.reduce((t, c) => t + c[1], 0)
+    : (400 + words.length * 330 + (s.text.match(/[,.!?]/g) || []).length * 160) / rate) / FAST;
   const len = Math.max(1, s.end - s.start);
   return new Promise(done => {
-    let t0 = 0, byWord = false, over = false, tick = 0, guard = 0, kick = 0;
+    let t0 = 0, byWord = false, over = false, tick = 0, guard = 0, kick = 0, playing = [];
     const show = upTo => words.forEach(w => { if (w.at <= upTo) w.el.classList.add('on'); });
+    const stopClips = () => { playing.forEach(a => { a.onended = a.onerror = null; a.pause(); }); playing = []; };
     const finish = () => {
       if (over) return;
       over = true;
       clearInterval(tick);
       clearTimeout(guard);
       clearTimeout(kick);
+      stopClips();
       skipLine = null;
       show(Infinity);
       talk(false);
@@ -172,31 +201,51 @@ function speakOne(s, words, rate, pitch) {
       talk(true);
       tick = setInterval(() => { if (!byWord) show(s.start + len * (performance.now() - t0) / est); }, 50);
     };
-    skipLine = () => { try { synth.cancel(); } catch (e) {} finish(); };
-    if (!synth) { begin(); guard = setTimeout(finish, est); return; }
-    const u = utter = new SpeechSynthesisUtterance(s.text); // kept in a variable: Chrome drops onend for collected utterances
-    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
-    u.rate = rate;
-    u.pitch = pitch;
-    u.onstart = begin;
-    u.onboundary = e => {
-      if (e.name && e.name !== 'word') return;
-      byWord = true;
-      begin();
-      show(s.start + e.charIndex);
-    };
-    u.onend = finish;
-    u.onerror = e => {
-      if (e.error === 'interrupted' || e.error === 'canceled') return finish();
-      // No sound came out: keep the words up as long as the line would have taken.
-      begin();
-      clearTimeout(guard);
-      guard = setTimeout(finish, Math.max(300, est - (performance.now() - t0)));
+    // The browser's voice, for a line with no recording or one that won't play.
+    const speak = () => {
+      skipLine = () => { try { synth.cancel(); } catch (e) {} finish(); };
+      if (!synth) { begin(); clearTimeout(guard); guard = setTimeout(finish, est); return; }
+      const u = utter = new SpeechSynthesisUtterance(s.text); // kept in a variable: Chrome drops onend for collected utterances
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = pitch;
+      u.onstart = begin;
+      u.onboundary = e => {
+        if (e.name && e.name !== 'word') return;
+        byWord = true;
+        begin();
+        show(s.start + e.charIndex);
+      };
+      u.onend = finish;
+      u.onerror = e => {
+        if (e.error === 'interrupted' || e.error === 'canceled') return finish();
+        // No sound came out: keep the words up as long as the line would have taken.
+        begin();
+        clearTimeout(guard);
+        guard = setTimeout(finish, Math.max(300, est - (performance.now() - t0)));
+      };
+      if (synth.speaking || synth.pending) synth.cancel();
+      synth.speak(u);
     };
     kick = setTimeout(begin, 1200 / FAST);
     guard = setTimeout(finish, est * 2 + 4000 / FAST);
-    if (synth.speaking || synth.pending) synth.cancel();
-    synth.speak(u);
+    if (!clips) return speak();
+    // The host's own recordings, one after the other, out of the speaker pickSpeaker() chose.
+    playing = clips.map(c => new Audio('voice/' + c[0]));
+    const fail = () => { if (!over && playing.length) { stopClips(); speak(); } };
+    let i = 0;
+    const next = () => {
+      if (over) return;
+      if (i === playing.length) return finish();
+      const a = playing[i++];
+      a.onplaying = begin;
+      a.onended = next;
+      a.onerror = fail;
+      a.playbackRate = FAST;
+      (speaker && a.setSinkId ? a.setSinkId(speaker) : Promise.resolve()).then(() => over || a.play()).catch(fail);
+    };
+    skipLine = finish;
+    next();
   });
 }
 
@@ -218,6 +267,24 @@ if (IOS) Object.assign(TROUBLE, {
 // A Bluetooth speaker plays the host's voice late; the mic waits this long after a line so it doesn't hear it.
 const ECHO = 700;
 let rec = null, recOn = false, want = false, armed = false, netFails = 0, waiting = null;
+// The stand mic (a USB mic). Chrome hears a mic track only at 16 kHz (at 48 kHz every result comes back empty),
+// so the recognizer gets the stand mic through a 16 kHz audio context. With no USB mic it uses the browser's own.
+let micTrack = null, micSrc = null, micCtx = null;
+function standMic() {
+  return navigator.mediaDevices.enumerateDevices().then(all => {
+    const d = all.find(d => d.kind === 'audioinput' && !/^(default|communications)$/.test(d.deviceId) && /USB/i.test(d.label));
+    if (!d) return;
+    return navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: d.deviceId },
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(s => {
+      const c = new AC({ sampleRate: 16000 }), out = c.createMediaStreamDestination();
+      c.createMediaStreamSource(s).connect(out);
+      c.resume().catch(() => {});
+      micCtx = c;
+      micSrc = s.getAudioTracks()[0];
+      micTrack = out.stream.getAudioTracks()[0];
+    });
+  }).catch(() => {});
+}
 // On an iPhone a session started with no host line since the last one comes back deaf (a WebKit bug),
 // so there every session gets a new recognizer, and the host says a short line first when nothing was said.
 let lineSince = true, nudgedAt = 0;
@@ -230,7 +297,8 @@ function micTrouble(kind) {
 function makeRec() {
   const r = new Rec();
   r.lang = 'en-US';
-  r.continuous = false;
+  // Chrome often sends an empty final just as speech starts. On a laptop that no longer ends the session, so the answer is not lost.
+  r.continuous = !IOS;
   r.interimResults = true;
   r.maxAlternatives = 5;
   r.onaudiostart = () => { if (want && r === rec) micEl.classList.add('on'); };
@@ -244,6 +312,7 @@ function makeRec() {
       if (!r.isFinal) { micEl.classList.add('heard'); continue; }
       const alts = Array.from(r, a => a.transcript.trim()).filter(Boolean);
       if (alts.length) heard(alts);
+      else micEl.classList.remove('heard');
     }
   };
   r.onerror = e => {
@@ -266,7 +335,13 @@ if (Rec) rec = makeRec();
 function startRec() {
   if (!rec || !want || recOn || micBad === 'blocked') return;
   if (IOS) { rec = makeRec(); lineSince = false; }
-  try { rec.start(); } catch (e) { /* already running; onend restarts it */ }
+  // The stand mic was unplugged: look for it again, and use the browser's own mic meanwhile.
+  if (micSrc && micSrc.readyState === 'ended') { micCtx.close().catch(() => {}); micSrc = micTrack = null; standMic(); }
+  // A stopped audio context passes only silence, so then the browser's own mic listens.
+  try { micTrack && micCtx.state === 'running' ? rec.start(micTrack) : rec.start(); } catch (e) {
+    // Already running (onend restarts it), or the browser refused the track: then its own mic.
+    if (micTrack && e.name !== 'InvalidStateError') { micTrack = null; try { rec.start(); } catch (e) {} }
+  }
   recOn = true;
 }
 function micOn(team) {
@@ -632,7 +707,8 @@ async function shout(text) {
 async function hear(team, keys) {
   for (let quiet = 0; ;) {
     if (micBad && micBad !== micTold) { micTold = micBad; await say(TROUBLE[micBad]); }
-    const r = await listen(team, quiet < 2 ? 18000 : 0, keys);
+    // On a laptop the mic opens only on Space, so no quiet timer: it cut answers off mid-word.
+    const r = await listen(team, IOS && quiet < 2 ? 18000 : 0, keys);
     if (r.type === 'trouble' || r.type === 'pause') continue;
     if (r.type === 'timeout') { quiet++; continue; }
     if ((r.type === 'key' && r.key === 'r') || (r.type === 'speech' && REPEAT.test(r.alts[0]))) {
@@ -999,7 +1075,12 @@ async function unlock() {
     bubble.classList.remove('show');
   }
   // Asks for the mic early. Not on an iPhone: there a second mic stream can deafen the listening.
-  if (navigator.mediaDevices && !IOS) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop()), () => {});
+  // The game waits for the stand mic a little, so the first listening already uses it.
+  if (navigator.mediaDevices && !IOS) {
+    await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(s => { s.getTracks().forEach(t => t.stop()); pickSpeaker(); return standMic(); }, () => {}), rawSleep(4000)]);
+    navigator.mediaDevices.addEventListener('devicechange', pickSpeaker);
+  }
 }
 
 // Before the first game the mic sits big on the board with a level bar that jumps with the room's sound.
@@ -1092,7 +1173,7 @@ if (/^https?:$/.test(location.protocol)) {
 // Test hooks: __say('pizza') answers as if spoken into the mic.
 window.__say = text => heard([].concat(text));
 window.__game = () => ({
-  phase, listening: !!waiting, keys: waiting ? waiting.keys : [], score: score.slice(), bank,
+  phase, listening: !!waiting, armed, keys: waiting ? waiting.keys : [], score: score.slice(), bank,
   line: bubbleText.textContent.trim(), board: cur ? cur.answers.map(a => [a.text, a.pts, a.open]) : [],
 });
 
