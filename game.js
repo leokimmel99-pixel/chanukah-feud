@@ -477,12 +477,19 @@ function renderBoard(answers) {
     }
     board.append(tile);
   }
-  board.querySelectorAll('.ans').forEach(shrink);
+  board.querySelectorAll('.ans').forEach(el => { shrink(el); if (el.scrollWidth > el.clientWidth + 1) wrap(el); });
 }
 function shrink(el) {
   el.style.fontSize = '';
   let px = parseFloat(getComputedStyle(el).fontSize);
   while (el.scrollWidth > el.clientWidth + 1 && px > 30) el.style.fontSize = (px -= 3) + 'px';
+}
+// An answer too long for one line even at 30px goes onto more lines, as big as still fits the tile.
+function wrap(el) {
+  el.classList.add('wrap');
+  el.style.fontSize = '';
+  let px = parseFloat(getComputedStyle(el).fontSize);
+  while ((el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > el.parentNode.clientHeight - 10) && px > 18) el.style.fontSize = (px -= 2) + 'px';
 }
 function flip(i, missed) {
   const tile = board.children[i];

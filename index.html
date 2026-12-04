@@ -81,6 +81,7 @@ body{
 .tile.empty .front{background:repeating-linear-gradient(135deg,var(--ink-2) 0 16px,#251B47 16px 32px)}
 .back{transform:rotateX(180deg);background:var(--paper);justify-content:space-between}
 .back .ans{flex:1;padding:0 24px 0 30px;font:800 62px/.95 var(--display);text-transform:uppercase;letter-spacing:.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back .ans.wrap{white-space:normal;text-overflow:clip}
 .back .pts{width:132px;height:100%;background:var(--sun);border-left:6px solid var(--ink);display:flex;align-items:center;justify-content:center;font:900 78px/1 var(--display)}
 .tile.open .back{animation:glow 1s var(--out)}
 @keyframes glow{0%{filter:brightness(1.5)}100%{filter:none}}

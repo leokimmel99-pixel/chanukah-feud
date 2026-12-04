@@ -164,7 +164,7 @@ window.VOICE = {
   "98 points": ["p98.mp3", 1688],
   "99 points": ["p99.mp3", 1973],
   "most common things to happen at our family dinners events and simchas": ["q1.mp3", 4983],
-  "one word to describe bubbie": ["q2.mp3", 1783],
+  "name a reason people in our family love chanukah": ["q2.mp3", 3191],
   "pieces of chanukah": ["q3.mp3", 1185],
   "most unfiltered things in our family": ["q4.mp3", 2731],
   "explain bubbie's cooking in as few words as possible": ["q5.mp3", 2933],
