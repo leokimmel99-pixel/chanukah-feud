@@ -76,15 +76,17 @@ window.BANK = {
     },
     // Round 5 (plays at x3). Points made up again.
     {
-      q: "Explain Bubbie's cooking in as few words as possible.",
+      // "Chanukah" is in answers 1 and 4, so it only counts with "party" or "story" after it.
+      q: "What are questions you thought would be in the game but weren't?",
       a: [
-        ['50/50', 35, ['fifty fifty', '50 50', 'half and half', 'hit or miss', 'hit and miss', 'so so', 'sometimes good sometimes bad', 'sometimes good']],
-        ['Likes to experiment', 25, ['experiment', 'experiments', 'experimenting', 'experimental', 'tries new things', 'trying new things', 'creative']],
-        ['Different every time', 20, ['different every time', 'different each time', 'different', 'never the same', 'always different',
-          'changes every time', 'inconsistent', 'unpredictable', 'random']],
-        ['Interesting', 12, ['interesting', 'unique', 'unusual', 'weird', 'strange', 'odd']],
-        ['Lacks sugar and seasoning', 8, ['lacks sugar', 'lacks seasoning', 'no sugar', 'no seasoning', 'not enough sugar', 'not enough seasoning',
-          'needs sugar', 'needs seasoning', 'needs salt', 'no salt', 'bland', 'no flavor', 'no taste', 'tasteless', 'unseasoned', 'not sweet', 'flavorless']],
+        ['Why is Leo/Hudes so much better at making the Chanukah party?', 35, ['~leo', '~hudes', 'chanukah party', 'hanukkah party', 'hanukah party',
+          'party', 'better at making', 'much better']],
+        ['Explain Bubbie in one word', 25, ['~bubbie', '~bubbe', 'bubby', 'bubba', 'bobby', 'boobie', 'booby', 'grandma', 'one word']],
+        ["Why are Yanks and Budhi's hands always dirty?", 20, ['~yanks', 'yankees', '~budhi', 'buddy', 'dirty', 'dirty hands', 'hands',
+          'filthy', 'messy', 'muddy']],
+        ['People in the Chanukah story', 12, ['chanukah story', 'hanukkah story', 'hanukah story', 'story', 'characters',
+          '~maccabees', 'judah', '~antiochus', 'greeks', '~mattathias']],
+        ['Best thing to have with your latkes', 8, ['~latkes', 'potato pancakes', 'applesauce', 'apple sauce', 'sour cream', 'toppings', 'best thing']],
       ],
     },
   ],

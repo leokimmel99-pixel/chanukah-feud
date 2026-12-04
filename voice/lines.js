@@ -167,7 +167,7 @@ window.VOICE = {
   "name a reason people in our family love chanukah": ["q2.mp3", 3191],
   "pieces of chanukah": ["q3.mp3", 1185],
   "most unfiltered things in our family": ["q4.mp3", 2731],
-  "explain bubbie's cooking in as few words as possible": ["q5.mp3", 2933],
+  "what are questions you thought would be in the game but weren't": ["q5.mp3", 3127],
   "survey says": ["survey.mp3", 1100],
   "allow it then start me again": ["t_allow.mp3", 2813],
   "i'm not allowed to use the mic": ["t_allowed.mp3", 2103],
